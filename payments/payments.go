@@ -855,7 +855,7 @@ type (
 		LineOfBusiness        string           `json:"line_of_business,omitempty"`
 		PanPreference         PanProcessedType `json:"pan_preference,omitempty"`
 		ServiceType           ServiceType      `json:"service_type,omitempty"`
-		ProvisionNetworkToken bool             `json:"provision_network_token,omitempty" default:"true"`
+		ProvisionNetworkToken *bool            `json:"provision_network_token,omitempty" default:"true"`
 		// SenderInformation is Previous API (ABC) only and is absent from every specification
 		// available to this workspace, under both "senderInformation" and "sender_information",
 		// including the live API reference. No processing schema declares a sender property of

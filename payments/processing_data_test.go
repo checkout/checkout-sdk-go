@@ -164,6 +164,26 @@ func TestProcessingSettings_SchemeTransactionLinkId(t *testing.T) {
 	assert.NotContains(t, string(marshalled), "scheme_transaction_link_id")
 }
 
+func TestProcessingSettings_ProvisionNetworkToken(t *testing.T) {
+	settings := &ProcessingSettings{}
+	data, err := json.Marshal(settings)
+	assert.NoError(t, err)
+
+	var body map[string]interface{}
+
+	assert.NoError(t, json.Unmarshal(data, &body))
+	assert.NotContains(t, body, "provision_network_token")
+
+	for _, v := range []bool{true, false} {
+		settings.ProvisionNetworkToken = &v
+		data, err = json.Marshal(settings)
+		assert.NoError(t, err)
+
+		assert.NoError(t, json.Unmarshal(data, &body))
+		assert.Equal(t, v, body["provision_network_token"])
+	}
+}
+
 // The reported defect, on the exact path the merchant hit.
 //
 // GET /payments/{id} deserializes into nas.GetPaymentResponse, whose ProcessingData is this

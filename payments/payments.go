@@ -801,61 +801,177 @@ type (
 		Value string `json:"value,omitempty"`
 	}
 
+	// ProcessingSettings is the processing object shared by POST /payments
+	// (PaymentRequestProcessing), POST /hosted-payments, POST /payment-links,
+	// POST /payment-sessions and POST /payment-sessions/complete (PaymentInterfacesProcessing),
+	// POST /payment-sessions/{id}/submit (PaymentInterfacesProcessingBase), the Previous (ABC)
+	// payment requests and the payment actions response. Payment contexts use
+	// contexts.PaymentContextsProcessing instead. Properties that only some of these schemas
+	// declare say so on each.
 	ProcessingSettings struct {
-		OrderId                 string                  `json:"order_id,omitempty"`
-		TaxAmount               float64                 `json:"tax_amount"`
-		SurchargeAmount         int64                   `json:"surcharge_amount,omitempty"`
-		DiscountAmount          float64                 `json:"discount_amount"`
-		DutyAmount              float64                 `json:"duty_amount"`
-		ShippingAmount          float64                 `json:"shipping_amount"`
-		ShippingTaxAmount       float64                 `json:"shipping_tax_amount"`
-		Aft                     bool                    `json:"aft,omitempty"`
-		PreferredScheme         PreferredSchema         `json:"preferred_scheme,omitempty"`
+		// OrderId is the number provided by the cardholder. Purchase order or invoice number
+		// may be used. PaymentInterfacesProcessing allows 17 characters.
+		// [Optional]
+		// max 15 characters
+		OrderId string `json:"order_id,omitempty"`
+		// TaxAmount is the total amount of sales tax on the total purchase amount.
+		// [Optional]
+		// min 0
+		TaxAmount float64 `json:"tax_amount"`
+		// SurchargeAmount is the surcharge amount applied to the transaction in minor units by
+		// the merchant.
+		// [Optional]
+		// Format: int64
+		// min 0
+		SurchargeAmount int64 `json:"surcharge_amount,omitempty"`
+		// DiscountAmount is the discount amount applied to the transaction by the merchant.
+		// [Optional]
+		// min 0
+		DiscountAmount float64 `json:"discount_amount"`
+		// DutyAmount is the total charges for any import or export duty included in the
+		// transaction.
+		// [Optional]
+		// min 0
+		DutyAmount float64 `json:"duty_amount"`
+		// ShippingAmount is the total freight or shipping and handling charges for the
+		// transaction.
+		// [Optional]
+		// min 0
+		ShippingAmount float64 `json:"shipping_amount"`
+		// ShippingTaxAmount is the tax amount of the freight or shipping and handling charges
+		// for the transaction.
+		// [Optional]
+		// min 0
+		ShippingTaxAmount float64 `json:"shipping_tax_amount"`
+		// Aft indicates if the payment is an Account Funding Transaction.
+		// [Optional]
+		Aft bool `json:"aft,omitempty"`
+		// PreferredScheme is the preferred scheme for co-badged and PINless debit card payment
+		// processing. If performing 3DS via a third party, set this value to the scheme that
+		// processed 3DS.
+		// [Optional]
+		PreferredScheme PreferredSchema `json:"preferred_scheme,omitempty"`
+		// MerchantInitiatedReason indicates the reason for a merchant-initiated payment request.
+		// [Optional]
 		MerchantInitiatedReason MerchantInitiatedReason `json:"merchant_initiated_reason,omitempty"`
-		CampaignId              int64                   `json:"campaign_id,omitempty"`
-		ProductType             ProductType             `json:"product_type,omitempty"`
-		OpenId                  string                  `json:"open_id,omitempty"`
-		OriginalOrderAmount     float64                 `json:"original_order_amount"`
-		ReceiptId               string                  `json:"receipt_id,omitempty"`
-		TerminalType            TerminalType            `json:"terminal_type,omitempty" default:"WEB"`
-		OsType                  OsType                  `json:"os_type,omitempty"`
-		InvoiceId               string                  `json:"invoice_id,omitempty"`
-		BrandName               string                  `json:"brand_name,omitempty"`
-		Locale                  string                  `json:"locale,omitempty"`
-		// ShippingPreference is declared on PaymentContextProcessing only, so it is read by
-		// POST /payment-contexts and not by POST /payments, hosted payments or payment links.
+		// CampaignId is the unique number of the campaign this payment will be running in. Only
+		// required for Afterpay campaign invoices.
+		// [Optional]
+		CampaignId int64 `json:"campaign_id,omitempty"`
+		// ProductType is the product type of the payment. Required when source.type is
+		// wechatpay or sequra, optional for tamara.
+		// [Optional]
+		ProductType ProductType `json:"product_type,omitempty"`
+		// OpenId is the value obtained from the WeChat Web Authorization API before initiating
+		// Official Account or Mini Program payments. Required if source.type is wechatpay and
+		// processing.product_type is Official Account or Mini Program.
+		// [Optional]
+		OpenId string `json:"open_id,omitempty"`
+		// OriginalOrderAmount is the transaction amount of the entire order, when the payment
+		// for a merchant's order is split.
+		// [Optional]
+		// min 0
+		OriginalOrderAmount float64 `json:"original_order_amount"`
+		// ReceiptId is the merchant receipt ID.
+		// [Optional]
+		// max 32 characters
+		ReceiptId string `json:"receipt_id,omitempty"`
+		// TerminalType is the client-side terminal type: a website opened in a PC browser or a
+		// mobile browser, or a mobile application. The API default is WEB.
+		// [Optional]
+		TerminalType TerminalType `json:"terminal_type,omitempty" default:"WEB"`
+		// OsType is required when terminal_type is not WEB.
+		// [Optional]
+		OsType OsType `json:"os_type,omitempty"`
+		// InvoiceId is the invoice ID number.
+		// [Optional]
+		// max 127 characters
+		InvoiceId string `json:"invoice_id,omitempty"`
+		// BrandName is the label that overrides the business name in the PayPal account on the
+		// PayPal pages. Declared on PaymentInterfacesProcessing and PaymentContextProcessing,
+		// not on PaymentRequestProcessing.
+		// [Optional]
+		// max 127 characters
+		BrandName string `json:"brand_name,omitempty"`
+		// Locale is the language and region of the customer in ISO 639-2 language code; the
+		// value consists of language-country.
+		// [Optional]
+		// Pattern: ^[a-z]{2}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}))?$
+		// min 2 characters
+		// max 10 characters
+		Locale string `json:"locale,omitempty"`
+		// ShippingPreference is declared on PaymentContextProcessing only, which this SDK models
+		// as contexts.PaymentContextsProcessing; no schema of the operations using this struct
+		// declares it. Retained for backwards compatibility.
+		// [Optional]
 		// One of: no_shipping, set_provided_address, get_from_file
 		ShippingPreference ShippingPreference `json:"shipping_preference,omitempty"`
 
-		// UserAction is declared on PaymentContextProcessing only. Required by PayPal to have
-		// an appropriate payment flow.
+		// UserAction is declared on PaymentContextProcessing only, which this SDK models as
+		// contexts.PaymentContextsProcessing; no schema of the operations using this struct
+		// declares it. Required by PayPal to have an appropriate payment flow. Retained for
+		// backwards compatibility.
+		// [Optional]
 		// One of: pay_now, continue
 		UserAction UserAction `json:"user_action,omitempty"`
 		// SetTransactionContext is not in the current specification, neither NAS nor
 		// Previous (ABC). The gateway discards it. Retained for backwards compatibility.
 		SetTransactionContext []map[string]string `json:"set_transaction_context,omitempty"`
 
-		AirlineData       []AirlineData       `json:"airline_data,omitempty"`
+		// AirlineData contains information about the airline ticket and flights booked by the
+		// customer.
+		// [Optional]
+		AirlineData []AirlineData `json:"airline_data,omitempty"`
+		// AccommodationData contains information about the accommodation booked by the
+		// customer.
+		// [Optional]
 		AccommodationData []AccommodationData `json:"accommodation_data,omitempty"`
 		// OtpValue is the one time password sent to the customer by SMS. Declared on the
 		// payment contexts payment request and on the capture request, not on
 		// PaymentRequestProcessing.
+		// [Optional]
 		// max 50 characters
-		OtpValue               string         `json:"otp_value,omitempty"`
-		PurchaseCountry        common.Country `json:"purchase_country,omitempty"`
-		CustomPaymentMethodIds []string       `json:"custom_payment_method_ids,omitempty"`
-		MerchantCallbackUrl    string         `json:"merchant_callback_url,omitempty"`
+		OtpValue string `json:"otp_value,omitempty"`
+		// PurchaseCountry is the two-letter ISO country code of the purchase country. If you
+		// are a Visa-registered ramp provider operating with affiliates, this field is
+		// required.
+		// [Optional]
+		// max 2 characters
+		PurchaseCountry common.Country `json:"purchase_country,omitempty"`
+		// CustomPaymentMethodIds (promo codes) defines which of the configured payment options
+		// within a payment category (pay_later, pay_over_time, etc.) should be shown for this
+		// purchase. Declared on PaymentInterfacesProcessing and PaymentContextProcessing, not
+		// on PaymentRequestProcessing.
+		// [Optional]
+		CustomPaymentMethodIds []string `json:"custom_payment_method_ids,omitempty"`
+		// MerchantCallbackUrl is a URL which you can use to notify the customer that the order
+		// has been created.
+		// [Optional]
+		MerchantCallbackUrl string `json:"merchant_callback_url,omitempty"`
 		// ShippingDelay is not in the current specification, neither NAS nor Previous (ABC).
 		// The gateway discards it. Retained for backwards compatibility.
 		ShippingDelay int64 `json:"shipping_delay,omitempty"`
 
 		// ShippingInfo is not in the current specification, neither NAS nor Previous (ABC).
 		// The gateway discards it. Retained for backwards compatibility.
-		ShippingInfo          string           `json:"shipping_info,omitempty"`
-		LineOfBusiness        string           `json:"line_of_business,omitempty"`
-		PanPreference         PanProcessedType `json:"pan_preference,omitempty"`
-		ServiceType           ServiceType      `json:"service_type,omitempty"`
-		ProvisionNetworkToken bool             `json:"provision_network_token,omitempty" default:"true"`
+		ShippingInfo string `json:"shipping_info,omitempty"`
+		// LineOfBusiness is the line of business that the payment is associated with (Beta).
+		// [Optional]
+		LineOfBusiness string `json:"line_of_business,omitempty"`
+		// PanPreference specifies the preferred type of Primary Account Number (PAN) for the
+		// payment: dpan for the Checkout.com Network Token, fpan for the full card number.
+		// Only works for source.type cards, instruments and tokens.
+		// [Optional]
+		PanPreference PanProcessedType `json:"pan_preference,omitempty"`
+		// ServiceType specifies which ACH service to use for the payment, if source.type is
+		// ach.
+		// [Optional]
+		ServiceType ServiceType `json:"service_type,omitempty"`
+		// ProvisionNetworkToken indicates whether to provision a network token for the payment.
+		// The API default is true: leave it nil to apply the default, or set it explicitly,
+		// for example checkout.Bool(false) to opt out of provisioning for this payment.
+		// [Optional]
+		ProvisionNetworkToken *bool `json:"provision_network_token,omitempty"`
 		// SenderInformation is Previous API (ABC) only and is absent from every specification
 		// available to this workspace, under both "senderInformation" and "sender_information",
 		// including the live API reference. No processing schema declares a sender property of
@@ -873,12 +989,34 @@ type (
 		Purpose string `json:"purpose,omitempty"`
 
 		// Dlocal is Previous API (ABC) only; it is absent from the NAS processing schemas.
-		Dlocal                  *DLocalProcessingSettings `json:"dlocal,omitempty"`
-		PartnerCustomerRiskData *PartnerCustomerRiskData  `json:"partner_customer_risk_data,omitempty"`
-		AffiliateId             string                    `json:"affiliate_id,omitempty"`
-		AffiliateUrl            string                    `json:"affiliate_url,omitempty"`
-		PartnerCode             string                    `json:"partner_code,omitempty"`
-		SchemeTransactionLinkId string                    `json:"scheme_transaction_link_id,omitempty"`
+		Dlocal *DLocalProcessingSettings `json:"dlocal,omitempty"`
+		// PartnerCustomerRiskData holds merchant-specific key and value data for the
+		// transaction. Declared on PaymentInterfacesProcessing and PaymentContextProcessing,
+		// not on PaymentRequestProcessing.
+		// [Optional]
+		PartnerCustomerRiskData *PartnerCustomerRiskData `json:"partner_customer_risk_data,omitempty"`
+		// AffiliateId is the unique identifier for Visa-registered ramp providers. Must only
+		// contain alphanumeric characters. Required for Visa-registered ramp providers
+		// operating with affiliates.
+		// [Optional]
+		// Pattern: ^[a-zA-Z0-9]{1,15}$
+		// max 15 characters
+		AffiliateId string `json:"affiliate_id,omitempty"`
+		// AffiliateUrl is the affiliate URL. Required for Visa-registered ramp providers
+		// operating with affiliates.
+		// [Optional]
+		AffiliateUrl string `json:"affiliate_url,omitempty"`
+		// PartnerCode is the customer's 6-digit Blik code. Required when source.type is blik
+		// and merchant_initiated is false (for example Regular payments and the initial
+		// payment of a Recurring agreement).
+		// [Optional]
+		// Pattern: ^\d{6}$
+		// min 6 characters
+		// max 6 characters
+		PartnerCode string `json:"partner_code,omitempty"`
+		// SchemeTransactionLinkId is the scheme transaction link identifier.
+		// [Optional]
+		SchemeTransactionLinkId string `json:"scheme_transaction_link_id,omitempty"`
 
 		// Aggregator is the aggregator information for this payment.
 		// [Optional]
@@ -898,7 +1036,7 @@ type (
 		// ForeignRetailerAmount is the foreign retailer amount the merchant applied to the
 		// transaction, in the minor currency unit.
 		// [Optional]
-		// minimum 0
+		// min 0
 		ForeignRetailerAmount int64 `json:"foreign_retailer_amount,omitempty"`
 
 		// ReconciliationId is the transaction identifier used to track a payment request.

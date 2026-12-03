@@ -806,8 +806,9 @@ type (
 	// POST /payment-sessions and POST /payment-sessions/complete (PaymentInterfacesProcessing),
 	// POST /payment-sessions/{id}/submit (PaymentInterfacesProcessingBase), the Previous (ABC)
 	// payment requests and the payment actions response. Payment contexts use
-	// contexts.PaymentContextsProcessing instead. Properties that only some of these schemas
-	// declare say so on each.
+	// contexts.PaymentContextsProcessing instead. Properties that only one of
+	// PaymentRequestProcessing and PaymentInterfacesProcessing declares say so on each;
+	// PaymentInterfacesProcessingBase declares only pan_preference and provision_network_token.
 	ProcessingSettings struct {
 		// OrderId is the number provided by the cardholder. Purchase order or invoice number
 		// may be used. PaymentInterfacesProcessing allows 17 characters.
@@ -849,6 +850,7 @@ type (
 		// PreferredScheme is the preferred scheme for co-badged and PINless debit card payment
 		// processing. If performing 3DS via a third party, set this value to the scheme that
 		// processed 3DS.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		PreferredScheme PreferredSchema `json:"preferred_scheme,omitempty"`
 		// MerchantInitiatedReason indicates the reason for a merchant-initiated payment request.
@@ -860,11 +862,13 @@ type (
 		CampaignId int64 `json:"campaign_id,omitempty"`
 		// ProductType is the product type of the payment. Required when source.type is
 		// wechatpay or sequra, optional for tamara.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		ProductType ProductType `json:"product_type,omitempty"`
 		// OpenId is the value obtained from the WeChat Web Authorization API before initiating
 		// Official Account or Mini Program payments. Required if source.type is wechatpay and
 		// processing.product_type is Official Account or Mini Program.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		OpenId string `json:"open_id,omitempty"`
 		// OriginalOrderAmount is the transaction amount of the entire order, when the payment
@@ -878,9 +882,11 @@ type (
 		ReceiptId string `json:"receipt_id,omitempty"`
 		// TerminalType is the client-side terminal type: a website opened in a PC browser or a
 		// mobile browser, or a mobile application. The API default is WEB.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		TerminalType TerminalType `json:"terminal_type,omitempty" default:"WEB"`
 		// OsType is required when terminal_type is not WEB.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		OsType OsType `json:"os_type,omitempty"`
 		// InvoiceId is the invoice ID number.
@@ -965,6 +971,7 @@ type (
 		PanPreference PanProcessedType `json:"pan_preference,omitempty"`
 		// ServiceType specifies which ACH service to use for the payment, if source.type is
 		// ach.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		ServiceType ServiceType `json:"service_type,omitempty"`
 		// ProvisionNetworkToken indicates whether to provision a network token for the payment.
@@ -1009,12 +1016,14 @@ type (
 		// PartnerCode is the customer's 6-digit Blik code. Required when source.type is blik
 		// and merchant_initiated is false (for example Regular payments and the initial
 		// payment of a Recurring agreement).
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		// Pattern: ^\d{6}$
 		// min 6 characters
 		// max 6 characters
 		PartnerCode string `json:"partner_code,omitempty"`
 		// SchemeTransactionLinkId is the scheme transaction link identifier.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		SchemeTransactionLinkId string `json:"scheme_transaction_link_id,omitempty"`
 
@@ -1024,6 +1033,7 @@ type (
 
 		// CardType specifies whether to process the payment as a credit or debit transaction,
 		// if a combo card is used. Required for domestic payments in Brazil.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		// One of: credit, debit
 		//
@@ -1035,6 +1045,7 @@ type (
 
 		// ForeignRetailerAmount is the foreign retailer amount the merchant applied to the
 		// transaction, in the minor currency unit.
+		// Declared on PaymentRequestProcessing only.
 		// [Optional]
 		// min 0
 		ForeignRetailerAmount int64 `json:"foreign_retailer_amount,omitempty"`

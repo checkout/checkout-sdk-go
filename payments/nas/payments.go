@@ -282,8 +282,12 @@ type (
 		// (https://www.checkout.com/docs/payments/regulation-support/requirements-for-financial-institutions).
 		// [Optional]
 		Recipient *payments.PaymentRecipient `json:"recipient,omitempty"`
-		// Marketplace holds the marketplace sub-entity data. Not documented in the current API reference.
+		// Marketplace holds the marketplace sub-entity data.
 		// [Optional]
+		//
+		// Deprecated: Not part of the API specification, and the API rejects a payment request that carries it
+		// (422 marketplace_not_supported). Use AmountAllocations instead. It will be removed in the next major
+		// version.
 		Marketplace *common.MarketplaceData `json:"marketplace,omitempty"`
 		// AmountAllocations is the sub-entities that the payment is being processed on behalf of.
 		// [Optional]
@@ -344,19 +348,57 @@ type (
 		Metadata  map[string]interface{} `json:"metadata,omitempty"`
 	}
 
+	// CaptureRequest represents the request body for POST /payments/{id}/captures.
 	CaptureRequest struct {
-		Amount            int64                               `json:"amount,omitempty"`
-		CaptureType       CaptureType                         `json:"capture_type,omitempty"`
-		Reference         string                              `json:"reference,omitempty"`
-		Customer          *common.CustomerRequest             `json:"customer,omitempty"`
-		Description       string                              `json:"description,omitempty"`
-		BillingDescriptor *payments.BillingDescriptor         `json:"billing_descriptor,omitempty"`
-		Shipping          *payments.CaptureShipping           `json:"shipping,omitempty"`
-		Items             []payments.Product                  `json:"items,omitempty"`
-		Marketplace       *common.MarketplaceData             `json:"marketplace,omitempty"`
-		AmountAllocations []common.AmountAllocations          `json:"amount_allocations,omitempty"`
-		Processing        *payments.CaptureProcessingSettings `json:"processing,omitempty"`
-		Metadata          map[string]interface{}              `json:"metadata,omitempty"`
+		// Amount is the amount to capture. If not specified, the full payment amount will be captured.
+		// [Optional]
+		// Format: int64
+		// min 0
+		// max 9999999999
+		Amount int64 `json:"amount,omitempty"`
+		// CaptureType is the type of capture. If set to Final, the remaining available-to-capture balance will be
+		// voided.
+		// [Optional]
+		CaptureType CaptureType `json:"capture_type,omitempty"`
+		// Reference is a reference you can later use to identify this capture request. For Amex, the string limit is
+		// 30 characters.
+		// [Optional]
+		// max 80 characters
+		Reference string `json:"reference,omitempty"`
+		// Customer is the customer's details. Required if source.type is tamara.
+		// [Optional]
+		Customer *common.CustomerRequest `json:"customer,omitempty"`
+		// Description is a description of the payment.
+		// [Optional]
+		// max 100 characters
+		Description string `json:"description,omitempty"`
+		// BillingDescriptor is an optional description that is displayed on the customer's statement identifying a
+		// purchase.
+		// [Optional]
+		BillingDescriptor *payments.BillingDescriptor `json:"billing_descriptor,omitempty"`
+		// Shipping is the shipping details.
+		// [Optional]
+		Shipping *payments.CaptureShipping `json:"shipping,omitempty"`
+		// Items is the order's line items.
+		// [Optional]
+		Items []payments.Product `json:"items,omitempty"`
+		// Marketplace holds the marketplace sub-entity data.
+		// [Optional]
+		//
+		// Deprecated: Not part of the API specification. Use AmountAllocations instead. It will be removed in the
+		// next major version.
+		Marketplace *common.MarketplaceData `json:"marketplace,omitempty"`
+		// AmountAllocations is the sub-entities that the payment is being processed on behalf of.
+		// [Optional]
+		AmountAllocations []common.AmountAllocations `json:"amount_allocations,omitempty"`
+		// Processing: Use the processing object to influence or override the data sent during card processing.
+		// [Optional]
+		Processing *payments.CaptureProcessingSettings `json:"processing,omitempty"`
+		// Metadata is a set of key-value pairs to attach to the authorization request. You can use this to store
+		// additional information in a structured format. The metadata object only supports primitive data types.
+		// Objects and arrays are not supported.
+		// [Optional]
+		Metadata map[string]interface{} `json:"metadata,omitempty"`
 	}
 
 	SearchPaymentsRequest struct {
@@ -482,8 +524,11 @@ type (
 		// Format: ipv4
 		// max 45 characters
 		PaymentIp string `json:"payment_ip,omitempty"`
-		// Marketplace holds the marketplace sub-entity data. Not documented in the current API reference.
+		// Marketplace holds the marketplace sub-entity data.
 		// [Optional]
+		//
+		// Deprecated: Not part of the API specification. Use AmountAllocations instead. It will be removed in the
+		// next major version.
 		Marketplace *common.MarketplaceData `json:"marketplace,omitempty"`
 		// AmountAllocations is the sub-entities that the payment is being processed on behalf of.
 		// [Optional]

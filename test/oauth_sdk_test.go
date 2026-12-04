@@ -77,8 +77,14 @@ func TestRequestPaymentWithOAuthSdk(t *testing.T) {
 					Reference: Reference,
 				},
 				ProcessingChannelId: "pc_a6dabcfa2o3ejghb3sjuotdzzy",
-				Marketplace: &common.MarketplaceData{
-					SubEntityId: "ent_ocw5i74vowfg2edpy66izhts2u",
+				// The OAuth client's entity must allocate the payment to a sub-entity; the sandbox refuses
+				// the former marketplace object (marketplace_not_supported) and a payment without an
+				// allocation (amount_allocations_required).
+				AmountAllocations: []common.AmountAllocations{
+					{
+						Id:     "ent_ocw5i74vowfg2edpy66izhts2u",
+						Amount: 10,
+					},
 				},
 			},
 			checker: func(response *nas.PaymentResponse, err error) {

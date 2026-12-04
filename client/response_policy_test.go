@@ -347,10 +347,13 @@ func TestFollowDownloadRedirectDropsTheSdkHeaders(t *testing.T) {
 }
 
 // TestApiClientRefusesRedirectsWithAMalformedOrMissingLocation: a 3xx with a Location that does not
-// parse, or with no Location, gives the same CheckoutAPIError as any other 3xx.
+// parse, or with no Location, gives the same CheckoutAPIError as any other 3xx. Each response is
+// delivered by a real server and by a Transport. The Transport hands the Location to the SDK as is,
+// so every case reaches the SDK whatever header lines the net/http version accepts.
 func TestApiClientRefusesRedirectsWithAMalformedOrMissingLocation(t *testing.T) {
+	const controlCharacter = "control character"
 	locations := map[string]string{
-		"control character": "http://other.example/" + redirectMarker + "\x7f",
+		controlCharacter:    "http://other.example/" + redirectMarker + "\x7f",
 		"bad escape":        "http://other.example/%zz" + redirectMarker,
 		"bad escape, query": "https://other.example/%zz?sig=" + redirectMarker,
 		"bad port":          "http://other.example:" + redirectMarker + "/",
@@ -359,29 +362,54 @@ func TestApiClientRefusesRedirectsWithAMalformedOrMissingLocation(t *testing.T) 
 	for name, location := range locations {
 		for _, code := range redirectCodes {
 			for _, marked := range []bool{false, true} {
-				name, location, code, marked := name, location, code, marked
-				t.Run(fmt.Sprintf("%s/%d/download=%v", name, code, marked), func(t *testing.T) {
-					target := &redirectTarget{}
-					origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-						w.Header().Set(CkoRequestId, redirectRequestId)
-						if location != "" {
-							w.Header()["Location"] = []string{location}
-						}
-						w.WriteHeader(code)
-					}))
-					t.Cleanup(origin.Close)
-					var logs bytes.Buffer
-					api := newTestClient(origin.URL)
-					api.Log = log.New(&logs, "", 0)
-					ctx := context.Background()
-					if marked {
-						ctx = download.Mark(ctx)
+				for _, delivery := range []string{"server", "transport"} {
+					name, location, code, marked, delivery := name, location, code, marked, delivery
+					// Recent net/http versions refuse a header line with a control character before
+					// the SDK sees the response, so that case is delivered by the Transport only.
+					if delivery == "server" && name == controlCharacter {
+						continue
 					}
+					t.Run(fmt.Sprintf("%s/%d/download=%v/%s", name, code, marked, delivery), func(t *testing.T) {
+						target := &redirectTarget{}
+						var logs bytes.Buffer
+						var api *ApiClient
+						sent := 0
+						if delivery == "server" {
+							origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+								sent++
+								w.Header().Set(CkoRequestId, redirectRequestId)
+								if location != "" {
+									w.Header()["Location"] = []string{location}
+								}
+								w.WriteHeader(code)
+							}))
+							t.Cleanup(origin.Close)
+							api = newTestClient(origin.URL)
+						} else {
+							api = newTestClient("https://api.example")
+							api.HttpClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+								sent++
+								header := http.Header{}
+								header.Set(CkoRequestId, redirectRequestId)
+								if location != "" {
+									header["Location"] = []string{location}
+								}
+								return &http.Response{StatusCode: code, Header: header,
+									Body: ioutil.NopCloser(strings.NewReader(redirectMarker)), Request: r}, nil
+							})
+						}
+						api.Log = log.New(&logs, "", 0)
+						ctx := context.Background()
+						if marked {
+							ctx = download.Mark(ctx)
+						}
 
-					err := api.GetWithContext(ctx, "/resource", testAuth(), nil, &common.IdResponse{})
+						err := api.GetWithContext(ctx, "/resource", testAuth(), nil, &common.IdResponse{})
 
-					assertRedirectRefused(t, err, code, target, logs.String())
-				})
+						assertRedirectRefused(t, err, code, target, logs.String())
+						assert.Equal(t, 1, sent, "only the API request is sent")
+					})
+				}
 			}
 		}
 	}

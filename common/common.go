@@ -367,9 +367,16 @@ type (
 )
 
 type (
-	// Deprecated: should use AmountAllocations instead
+	// MarketplaceData holds the marketplace sub-entity data of a payment.
+	//
+	// Deprecated: Not part of the API specification. Use AmountAllocations instead. It will be removed in the next
+	// major version.
 	MarketplaceData struct {
-		SubEntityId string              `json:"sub_entity_id,omitempty"`
+		// SubEntityId is the identifier of the sub-entity the payment is processed on behalf of.
+		// [Optional]
+		SubEntityId string `json:"sub_entity_id,omitempty"`
+		// SubEntities is the sub-entities the payment amount is allocated to.
+		// [Optional]
 		SubEntities []AmountAllocations `json:"sub_entities,omitempty"`
 	}
 

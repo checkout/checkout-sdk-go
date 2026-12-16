@@ -5,20 +5,33 @@ on:
       - master
     paths:
       - client/version.go
+permissions:
+  contents: read
 jobs:
   build:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go:
-          - "1.14"
+    outputs:
+      version: ${{ steps.read-version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
-      - id: setup-go
-        uses: actions/setup-go@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: ${{ matrix.go }}
+          persist-credentials: false
+      - id: read-version
+        run: |
+          version="$(sed -n 's/^const SDK_VERSION = "\(.*\)"$/\1/p' client/version.go)"
+          if [[ ! "v$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]] ||
+            [ "$(cat client/version.go)" != "$(printf 'package client\n\nconst SDK_VERSION = "%s"' "$version")" ]; then
+            echo "::error::client/version.go must hold only the SDK_VERSION constant, in the form x.y.z or x.y.z-pre"
+            exit 1
+          fi
+          echo "version=v$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$version"
+      - id: setup-go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.14"
+          cache: false
       - id: build-and-test
         env:
           CHECKOUT_PROCESSING_CHANNEL_ID: ${{ secrets.IT_CHECKOUT_PROCESSING_CHANNEL_ID }}
@@ -37,18 +50,22 @@ jobs:
           CHECKOUT_MERCHANT_SUBDOMAIN: ${{ secrets.IT_CHECKOUT_MERCHANT_SUBDOMAIN }}
         run:
           go build && go test -v -timeout 5m ./...
-      - id: read-version
-        run: echo "CURRENT_VERSION=v$( grep "VERSION" client/version.go | awk '{ print $4 }' | tr -d "\"")" >> $GITHUB_ENV
-      - id: print-version
-        run: echo "Releasing $CURRENT_VERSION"
-      - id: create-release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ env.CURRENT_VERSION }}
-          release_name: ${{ env.CURRENT_VERSION }}
-          body: ${{ github.event.head_commit.message }}
-          draft: false
-          prerelease: false
 
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and the GitHub release
+    steps:
+      - id: create-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::unexpected version from the build job"
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" > /dev/null
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$VERSION" --notes "$NOTES"

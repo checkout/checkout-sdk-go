@@ -28,8 +28,10 @@ func TestShouldCreateConfigurationWithSubdomain(t *testing.T) {
 		{"12345678", "https://12345678.api.sandbox.checkout.com", "https://12345678.access.sandbox.checkout.com/connect/token"},
 		{"abcdefgh", "https://abcdefgh.api.sandbox.checkout.com", "https://abcdefgh.access.sandbox.checkout.com/connect/token"},
 		{"1234doma", "https://1234doma.api.sandbox.checkout.com", "https://1234doma.access.sandbox.checkout.com/connect/token"},
-		{"pl-vkuhvk4v", "https://pl-vkuhvk4v.api.sandbox.checkout.com", "https://pl-vkuhvk4v.access.sandbox.checkout.com/connect/token"},
-		{"pl-abc123", "https://pl-abc123.api.sandbox.checkout.com", "https://pl-abc123.access.sandbox.checkout.com/connect/token"},
+		{"plabc123", "https://plabc123.api.sandbox.checkout.com", "https://plabc123.access.sandbox.checkout.com/connect/token"},
+		// Private Link covers the API host only, so the token URL drops the pl- prefix.
+		{"pl-vkuhvk4v", "https://pl-vkuhvk4v.api.sandbox.checkout.com", "https://vkuhvk4v.access.sandbox.checkout.com/connect/token"},
+		{"pl-abc123", "https://pl-abc123.api.sandbox.checkout.com", "https://abc123.access.sandbox.checkout.com/connect/token"},
 	}
 
 	for _, tc := range testCases {
@@ -64,17 +66,31 @@ func TestShouldFailWithBadSubdomain(t *testing.T) {
 func TestShouldCreateConfigurationWithSubdomainForProduction(t *testing.T) {
 	credentials := new(mocks.CredentialsMock)
 	environment := configuration.Production()
-	subdomain := "1234prod"
 
-	subdomain_env, err := configuration.NewEnvironmentSubdomain(environment, subdomain)
-	assert.Nil(t, err)
-	config := configuration.NewConfigurationWithSubdomain(credentials, nil, environment, subdomain_env, &http.Client{}, nil)
+	testCases := []struct {
+		subdomain       string
+		expectedApiUrl  string
+		expectedAuthUrl string
+	}{
+		{"1234prod", "https://1234prod.api.checkout.com", "https://1234prod.access.checkout.com/connect/token"},
+		// Private Link covers the API host only, so the token URL drops the pl- prefix.
+		{"pl-vkuhvk4v", "https://pl-vkuhvk4v.api.checkout.com", "https://vkuhvk4v.access.checkout.com/connect/token"},
+		{"pl-abc123", "https://pl-abc123.api.checkout.com", "https://abc123.access.checkout.com/connect/token"},
+	}
 
-	assert.NotNil(t, config)
-	assert.Equal(t, "https://1234prod.api.checkout.com", config.EnvironmentSubdomain.ApiUrl)
-	assert.Equal(t, "https://1234prod.access.checkout.com/connect/token", config.EnvironmentSubdomain.AuthorizationUrl)
-	assert.Equal(t, "https://forward.checkout.com", config.Environment.ForwardUri())
-	assert.Equal(t, "https://identity-verification.checkout.com", config.Environment.IdentityUri())
+	for _, tc := range testCases {
+		t.Run("Should create production configuration with subdomain "+tc.subdomain, func(t *testing.T) {
+			subdomain, err := configuration.NewEnvironmentSubdomain(environment, tc.subdomain)
+			assert.Nil(t, err)
+			config := configuration.NewConfigurationWithSubdomain(credentials, nil, environment, subdomain, &http.Client{}, nil)
+
+			assert.NotNil(t, config)
+			assert.Equal(t, tc.expectedApiUrl, config.EnvironmentSubdomain.ApiUrl)
+			assert.Equal(t, tc.expectedAuthUrl, config.EnvironmentSubdomain.AuthorizationUrl)
+			assert.Equal(t, "https://forward.checkout.com", config.Environment.ForwardUri())
+			assert.Equal(t, "https://identity-verification.checkout.com", config.Environment.IdentityUri())
+		})
+	}
 }
 
 func TestShouldHaveCorrectSandboxUrls(t *testing.T) {

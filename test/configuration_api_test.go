@@ -66,29 +66,13 @@ func TestShouldFailWithBadSubdomain(t *testing.T) {
 func TestShouldCreateConfigurationWithSubdomainForProduction(t *testing.T) {
 	credentials := new(mocks.CredentialsMock)
 	environment := configuration.Production()
-	subdomain := "1234prod"
-
-	subdomain_env, err := configuration.NewEnvironmentSubdomain(environment, subdomain)
-	assert.Nil(t, err)
-	config := configuration.NewConfigurationWithSubdomain(credentials, nil, environment, subdomain_env, &http.Client{}, nil)
-
-	assert.NotNil(t, config)
-	assert.Equal(t, "https://1234prod.api.checkout.com", config.EnvironmentSubdomain.ApiUrl)
-	assert.Equal(t, "https://1234prod.access.checkout.com/connect/token", config.EnvironmentSubdomain.AuthorizationUrl)
-	assert.Equal(t, "https://forward.checkout.com", config.Environment.ForwardUri())
-	assert.Equal(t, "https://identity-verification.checkout.com", config.Environment.IdentityUri())
-}
-
-func TestShouldCreateConfigurationWithPrivateLinkSubdomainForProduction(t *testing.T) {
-	credentials := new(mocks.CredentialsMock)
-	environment := configuration.Production()
 
 	testCases := []struct {
 		subdomain       string
 		expectedApiUrl  string
 		expectedAuthUrl string
 	}{
-		{"vkuhvk4v", "https://vkuhvk4v.api.checkout.com", "https://vkuhvk4v.access.checkout.com/connect/token"},
+		{"1234prod", "https://1234prod.api.checkout.com", "https://1234prod.access.checkout.com/connect/token"},
 		// Private Link covers the API host only, so the token URL drops the pl- prefix.
 		{"pl-vkuhvk4v", "https://pl-vkuhvk4v.api.checkout.com", "https://vkuhvk4v.access.checkout.com/connect/token"},
 		{"pl-abc123", "https://pl-abc123.api.checkout.com", "https://abc123.access.checkout.com/connect/token"},
@@ -103,6 +87,8 @@ func TestShouldCreateConfigurationWithPrivateLinkSubdomainForProduction(t *testi
 			assert.NotNil(t, config)
 			assert.Equal(t, tc.expectedApiUrl, config.EnvironmentSubdomain.ApiUrl)
 			assert.Equal(t, tc.expectedAuthUrl, config.EnvironmentSubdomain.AuthorizationUrl)
+			assert.Equal(t, "https://forward.checkout.com", config.Environment.ForwardUri())
+			assert.Equal(t, "https://identity-verification.checkout.com", config.Environment.IdentityUri())
 		})
 	}
 }

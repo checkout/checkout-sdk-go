@@ -19,12 +19,12 @@ type Environment interface {
 	IsSandbox() bool
 }
 
-// subdomainRegex matches a merchant-specific subdomain, optionally carrying the pl- prefix used
-// by Private Link merchants.
-var subdomainRegex = regexp.MustCompile("^(?:pl-)?[a-z0-9]+$")
-
 // privateLinkPrefix marks a Private Link subdomain. Private Link covers the API host only.
 const privateLinkPrefix = "pl-"
+
+// subdomainRegex matches a merchant-specific subdomain, optionally carrying the pl- prefix used
+// by Private Link merchants.
+var subdomainRegex = regexp.MustCompile("^(?:" + regexp.QuoteMeta(privateLinkPrefix) + ")?[a-z0-9]+$")
 
 // EnvironmentSubdomain holds the URLs built from a merchant-specific subdomain. A Private Link
 // pl- prefix applies to the API host only: the token URL uses the subdomain without it.
@@ -44,7 +44,6 @@ type EnvironmentSubdomain struct {
 // It returns an errors.CheckoutArgumentError when the subdomain is not valid or an environment URI
 // cannot be parsed.
 func NewEnvironmentSubdomain(environment Environment, subdomain string) (*EnvironmentSubdomain, error) {
-	// The API URL is built first, so the subdomain is validated as given, before the trim below.
 	apiUrl, err := createUrlWithSubdomain(environment.BaseUri(), subdomain)
 	if err != nil {
 		return nil, err

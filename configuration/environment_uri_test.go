@@ -70,3 +70,32 @@ func TestEnvironmentSubdomainWithAnInvalidUriDoesNotRepeatIt(t *testing.T) {
 		})
 	}
 }
+
+// A Private Link subdomain keeps its pl- prefix on the API host only; the token URL uses the
+// subdomain without it, in both environments.
+func TestEnvironmentSubdomainKeepsPrivateLinkPrefixOffTheTokenUrl(t *testing.T) {
+	cases := []struct {
+		name            string
+		env             *CheckoutEnv
+		subdomain       string
+		expectedApiUrl  string
+		expectedAuthUrl string
+	}{
+		{"sandbox", Sandbox(), "abc123", "https://abc123.api.sandbox.checkout.com", "https://abc123.access.sandbox.checkout.com/connect/token"},
+		{"sandbox private link", Sandbox(), "pl-abc123", "https://pl-abc123.api.sandbox.checkout.com", "https://abc123.access.sandbox.checkout.com/connect/token"},
+		{"production", Production(), "abc123", "https://abc123.api.checkout.com", "https://abc123.access.checkout.com/connect/token"},
+		{"production private link", Production(), "pl-abc123", "https://pl-abc123.api.checkout.com", "https://abc123.access.checkout.com/connect/token"},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			subdomain, err := NewEnvironmentSubdomain(tc.env, tc.subdomain)
+
+			assert.Nil(t, err)
+			if assert.NotNil(t, subdomain) {
+				assert.Equal(t, tc.expectedApiUrl, subdomain.ApiUrl)
+				assert.Equal(t, tc.expectedAuthUrl, subdomain.AuthorizationUrl)
+			}
+		})
+	}
+}

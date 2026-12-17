@@ -15,6 +15,8 @@ type CheckoutOAuthSdkBuilder struct {
 	// ClientSecret is the OAuth client secret.
 	ClientSecret string
 	// AuthorizationUri is the token endpoint; when empty it is derived from the environment or subdomain.
+	// A Private Link pl- prefix on the subdomain applies to the API host only, so the derived token
+	// endpoint uses the subdomain without it.
 	// It must be an absolute https URI without user information; http is accepted only for a
 	// loopback host.
 	AuthorizationUri string
@@ -54,7 +56,8 @@ func (b *CheckoutOAuthSdkBuilder) WithEnvironment(environment configuration.Envi
 	return b
 }
 
-// WithEnvironmentSubdomain sets the merchant-specific subdomain. It returns the builder.
+// WithEnvironmentSubdomain sets the merchant-specific subdomain. A Private Link pl- prefix applies
+// to the API host only; the token request uses the subdomain without it. It returns the builder.
 func (b *CheckoutOAuthSdkBuilder) WithEnvironmentSubdomain(subdomain string) *CheckoutOAuthSdkBuilder {
 	b.Subdomain = subdomain
 	return b

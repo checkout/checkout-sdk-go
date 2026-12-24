@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"fmt"
-	"io"
 	"io/ioutil"
 	"net/http"
 	"net/url"
@@ -321,12 +320,13 @@ func (a *ApiClient) buildRequest(
 	return req, nil
 }
 
+// handleResponse turns rawResponse into the result of a request. It closes the response body on
+// every path, once, whatever it returns.
 func (a *ApiClient) handleResponse(ctx context.Context, rawResponse *http.Response, responseMapping interface{}) error {
+	defer closeBody(rawResponse)
+
 	requestId := rawResponse.Header.Get(CkoRequestId)
 	if isRedirect(rawResponse.StatusCode) {
-		if rawResponse.Body != nil {
-			_ = rawResponse.Body.Close()
-		}
 		return statusOnlyError(rawResponse.StatusCode, requestId)
 	}
 
@@ -373,9 +373,9 @@ func (a *ApiClient) getHeaders(contentType string, authorization string, idempot
 }
 
 // readBody returns the response body, or nil when the response has none. It returns the context
-// error when ctx is already done, and the read error when the body cannot be read.
+// error when ctx is already done, and the read error when the body cannot be read. It does not
+// close the body: handleResponse closes it on every path.
 func (a *ApiClient) readBody(ctx context.Context, response *http.Response) ([]byte, error) {
-	// Check if context is already cancelled before reading
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -385,17 +385,15 @@ func (a *ApiClient) readBody(ctx context.Context, response *http.Response) ([]by
 	if response.Body == nil {
 		return nil, nil
 	}
-	body, err := ioutil.ReadAll(response.Body)
-	if err != nil {
-		return nil, err
-	}
-	defer func(Body io.ReadCloser) {
-		if errTemp := Body.Close(); errTemp != nil {
-			err = errTemp
-		}
-	}(response.Body)
+	return ioutil.ReadAll(response.Body)
+}
 
-	return body, err
+// closeBody closes the body of response once, when it has one. An error from Close is not
+// returned: the response has been read as far as it will be, so its result stands.
+func closeBody(response *http.Response) {
+	if response != nil && response.Body != nil {
+		_ = response.Body.Close()
+	}
 }
 
 func (a *ApiClient) doRequest(ctx context.Context, req *http.Request, responseMapping interface{}) error {
@@ -478,8 +476,13 @@ func (g *redirectGuard) CancelRequest(req *http.Request) {
 
 func (g *redirectGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := g.next.RoundTrip(req)
-	if err != nil || resp == nil {
-		return resp, err
+	if err != nil {
+		// net/http ignores a response returned with an error, so its body is closed here.
+		closeBody(resp)
+		return nil, err
+	}
+	if resp == nil {
+		return nil, nil
 	}
 	// The download URL answering an error gives the status only, never its body.
 	downloadHop := g.download && req.Response != nil
@@ -495,9 +498,7 @@ func (g *redirectGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 		requestId = req.Response.Header.Get(CkoRequestId)
 	}
 	refusal := &redirectRefusal{statusCode: resp.StatusCode, requestId: requestId}
-	if resp.Body != nil {
-		_ = resp.Body.Close()
-	}
+	closeBody(resp)
 	return nil, refusal
 }
 

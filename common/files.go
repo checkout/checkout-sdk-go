@@ -5,12 +5,11 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"net/textproto"
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/gabriel-vasile/mimetype"
 
 	"github.com/checkout/checkout-sdk-go/v3/errors"
 )
@@ -90,12 +89,12 @@ func BuildFileUploadRequest(upload FileUpload) (*FileUploadRequest, error) {
 	}
 	defer file.Close()
 
-	contentType, err := mimetype.DetectFile(upload.GetFile())
+	contentType, err := detectContentType(file)
 	if err != nil {
 		return nil, err
 	}
 
-	part, err := createFormFile(writer, upload.GetFieldName(), filepath.Base(file.Name()), contentType.String())
+	part, err := createFormFile(writer, upload.GetFieldName(), filepath.Base(file.Name()), contentType)
 	if err != nil {
 		return nil, err
 	}
@@ -114,6 +113,55 @@ func BuildFileUploadRequest(upload FileUpload) (*FileUploadRequest, error) {
 		W: writer,
 		B: body,
 	}, nil
+}
+
+// contentTypeSniffLen is the number of bytes net/http.DetectContentType considers.
+const contentTypeSniffLen = 512
+
+// detectContentType returns the MIME type of file from its first bytes: application/pdf for a
+// PDF (see pdfSignatures), image/vnd.mozilla.apng for an animated PNG, otherwise what
+// net/http.DetectContentType reports (image/jpeg and image/png for the other file types the
+// upload endpoints accept). It rewinds file so that it is
+// then sent in full.
+func detectContentType(file io.ReadSeeker) (string, error) {
+	head := make([]byte, contentTypeSniffLen)
+	n, err := io.ReadFull(file, head)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return "", err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	if isPdf(head[:n]) {
+		return "application/pdf", nil
+	}
+	if isApng(head[:n]) {
+		return "image/vnd.mozilla.apng", nil
+	}
+	return http.DetectContentType(head[:n]), nil
+}
+
+// pngSignature starts every PNG file.
+var pngSignature = []byte("\x89PNG\r\n\x1a\n")
+
+// isApng reports whether head starts an animated PNG: a PNG whose first chunk after IHDR is acTL,
+// which the SDK has always sent as image/vnd.mozilla.apng.
+func isApng(head []byte) bool {
+	return bytes.HasPrefix(head, pngSignature) && len(head) >= 41 && string(head[37:41]) == "acTL"
+}
+
+// pdfSignatures start a PDF file: the header at the first byte, or after one line feed or a UTF-8
+// byte order mark, as the SDK has detected them before. net/http.DetectContentType knows the first
+// only.
+var pdfSignatures = [][]byte{[]byte("%PDF-"), []byte("\n%PDF-"), []byte("\xEF\xBB\xBF%PDF-")}
+
+func isPdf(head []byte) bool {
+	for _, signature := range pdfSignatures {
+		if bytes.HasPrefix(head, signature) {
+			return true
+		}
+	}
+	return false
 }
 
 func validateFile(f FileUpload) error {
